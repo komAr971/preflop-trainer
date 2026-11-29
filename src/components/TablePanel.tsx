@@ -64,10 +64,11 @@ export function TablePanel({ index, multi, active, register }: Props) {
   const spotText = useSpotText(question.scenario)
   const raiseOption = question.scenario.actions.find((o) => o.action === 'raise')
   const raiseNeedsSize = raiseOption !== undefined && needsSize(raiseOption, settings.sizeInput)
-  const [raiseSize, setRaiseSize] = useState(question.scenario.minRaiseBb)
-
-  // Each new hand starts the bet sizer at the minimum raise, like a poker client.
-  useEffect(() => setRaiseSize(question.scenario.minRaiseBb), [question.id, question.scenario.minRaiseBb])
+  // Each new hand starts the bet sizer at the minimum raise, like a poker client. The size belongs to its
+  // hand: resetting it in an effect could run late and wipe a size typed right after the deal.
+  const [chosen, setChosen] = useState<{ id: number; bb: number } | null>(null)
+  const raiseSize = chosen?.id === question.id ? chosen.bb : question.scenario.minRaiseBb
+  const setRaiseSize = (bb: number) => setChosen({ id: question.id, bb })
 
   const act = useCallback(
     (action: Action) => submit(action, action === 'raise' && raiseNeedsSize ? raiseSize : undefined, index),
