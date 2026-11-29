@@ -3,7 +3,9 @@ import { LANGUAGES, setLanguage } from '../i18n'
 import { TIME_LIMITS } from '../core/settings'
 import { useTrainer } from '../store/trainerStore'
 import { SOUND_KINDS, playSound } from '../ui/sound'
+import { isIos, isStandalone } from '../ui/ios'
 import { AccountSection } from './AccountSection'
+import { InstallHint } from './InstallHint'
 import { NumberField } from './NumberField'
 
 function Percent({
@@ -54,6 +56,7 @@ export function SettingsPage() {
   return (
     <main className="settings">
       <AccountSection />
+      <InstallHint ios={isIos(navigator)} standalone={isStandalone()} />
       <section>
         <h2>{t('settings.general')}</h2>
         <div className="setting">

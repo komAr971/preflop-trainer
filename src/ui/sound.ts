@@ -6,12 +6,37 @@ export type SoundKind = 'deal' | 'chip' | 'correct' | 'wrong' | 'tick'
 export const SOUND_KINDS: SoundKind[] = ['deal', 'chip', 'correct', 'wrong', 'tick']
 
 let ctx: AudioContext | null = null
+/** The resume a gesture has just asked for: a sound from that same gesture waits for it. */
+let resuming: Promise<void> | null = null
 
-function audio(): AudioContext | null {
-  if (typeof window === 'undefined' || !('AudioContext' in window)) return null
-  ctx ??= new AudioContext()
-  if (ctx.state === 'suspended') void ctx.resume()
-  return ctx
+/**
+ * Must run inside a user gesture: iOS only starts audio there. Also revives audio after a call or
+ * a locked screen, which leave the context "interrupted" (a Safari-only state).
+ */
+function unlock() {
+  if (!('AudioContext' in window)) return
+  if (!ctx) {
+    ctx = new AudioContext()
+    // Mix with the user's music and respect the silent switch (Safari 16.4+).
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'ambient'
+  }
+  if (ctx.state === 'running') return
+  const attempt = ctx.resume().catch(() => {})
+  resuming = attempt
+  void attempt.then(() => {
+    if (resuming === attempt) resuming = null
+  })
+}
+
+/** Listens for gestures for as long as the app is open. Returns the uninstaller. */
+export function installSoundUnlock(): () => void {
+  const events = ['pointerup', 'touchend', 'click', 'keydown']
+  const opts = { capture: true, passive: true }
+  for (const e of events) window.addEventListener(e, unlock, opts)
+  return () => {
+    for (const e of events) window.removeEventListener(e, unlock, opts)
+  }
 }
 
 /** Soft attack, exponential-like release; no clicks. */
@@ -107,7 +132,10 @@ const allow = createThrottle(100)
 
 export function playSound(kind: SoundKind, volume: number): void {
   if (volume <= 0 || !allow(kind, performance.now())) return
-  const ac = audio()
+  const ac = ctx
+  // Before the first gesture sounds are dropped: queued ones would all burst out on the first tap.
   if (!ac) return
-  renderSound(ac, ac.destination, kind, volume, ac.currentTime + 0.01)
+  const play = () => renderSound(ac, ac.destination, kind, volume, ac.currentTime + 0.01)
+  if (ac.state === 'running') play()
+  else void resuming?.then(() => ac.state === 'running' && play())
 }

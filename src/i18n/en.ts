@@ -180,6 +180,12 @@ export const en: Messages = {
     timeLimitSec: '{{value}} s',
     timeLimitHint: 'Running out of time is a mistake and the hand comes back for review. Answer time is measured either way.',
   },
+  install: {
+    title: 'Install on iPhone',
+    share: 'Tap Share (the square with an up arrow) in Safari.',
+    add: 'Choose Add to Home Screen and tap Add.',
+    signIn: 'Open the trainer from its icon and sign in again: the app has its own storage, your progress comes from the cloud.',
+  },
   account: {
     title: 'Account and sync',
     intro: 'Without signing in everything stays on this device. Sign in to keep progress, your charts and settings the same on phone and PC.',

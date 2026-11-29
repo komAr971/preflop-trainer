@@ -7,6 +7,9 @@ import { TrainerDb, createDexieRepo } from './db/repo'
 import { useTrainer } from './store/trainerStore'
 import { useAccount } from './sync/account'
 import { firebaseConfig } from './sync/firebaseConfig'
+import { installSoundUnlock } from './ui/sound'
+
+installSoundUnlock()
 
 const db = new TrainerDb()
 const repo = createDexieRepo(db, { onLocalChange: () => useAccount.getState().scheduleSync() })
