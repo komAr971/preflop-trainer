@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import type { Action, ChartFile, SpotKey } from '../core/chart'
 import type { Hand } from '../core/hands'
+import { EMPTY_LESSONS, type LessonProgress } from '../core/lessons'
 import type { ReviewItem } from '../core/review'
 import { sanitizeSettings, syncedSettingsEqual, type Settings } from '../core/settings'
 import { starterChart } from '../data/starterChart'
@@ -46,6 +47,8 @@ export interface AttemptRecord {
   /** Decision time; missing in attempts saved before the timer existed. */
   answerMs?: number
   timedOut?: boolean
+  /** Played in a lesson: counts for the daily goal and the streak, not for accuracy. */
+  lesson?: boolean
 }
 
 export interface ProgressRecord {
@@ -54,6 +57,7 @@ export interface ProgressRecord {
   /** Questions answered with this chart (drives the review queue). */
   counter: number
   updatedAt: number
+  lessons?: LessonProgress
 }
 
 export interface DrawingRecord {
@@ -183,7 +187,9 @@ export interface Repo {
   setActiveChartId(id: ChartId): Promise<void>
   /** Saves the attempt, the new review queue and the question counter in one transaction. */
   recordAttempt(attempt: Omit<AttemptRecord, 'id' | 'gid'>, reviews: ReviewItem[], counter: number): Promise<void>
-  loadProgress(chartId: ChartId): Promise<{ reviews: ReviewItem[]; counter: number }>
+  loadProgress(chartId: ChartId): Promise<{ reviews: ReviewItem[]; counter: number; lessons: LessonProgress }>
+  saveLessons(chartId: ChartId, lessons: LessonProgress): Promise<void>
+  /** Training attempts (lesson hands are left out). */
   listAttempts(chartId: ChartId): Promise<AttemptRecord[]>
   /** Timestamps of all attempts across charts (daily goal, streak). */
   attemptTimestamps(): Promise<number[]>
@@ -271,7 +277,7 @@ export function createDexieRepo(db = new TrainerDb(), { onLocalChange, now = Dat
       const gid = newId()
       const queued = await db.transaction('rw', [db.attempts, db.progress, db.meta, db.outbox], async () => {
         await db.attempts.add({ ...attempt, gid })
-        await db.progress.put({ chartId, reviews, counter, updatedAt: now() })
+        await db.progress.put({ ...(await db.progress.get(chartId)), chartId, reviews, counter, updatedAt: now() })
         return enqueue({ kind: 'attempt', key: gid }, { kind: 'progress', key: chartId })
       })
       notify(queued)
@@ -279,11 +285,20 @@ export function createDexieRepo(db = new TrainerDb(), { onLocalChange, now = Dat
 
     async loadProgress(chartId) {
       const row = await db.progress.get(chartId)
-      return { reviews: row?.reviews ?? [], counter: row?.counter ?? 0 }
+      return { reviews: row?.reviews ?? [], counter: row?.counter ?? 0, lessons: row?.lessons ?? EMPTY_LESSONS }
+    },
+
+    async saveLessons(chartId, lessons) {
+      const queued = await db.transaction('rw', [db.progress, db.meta, db.outbox], async () => {
+        const row = await db.progress.get(chartId)
+        await db.progress.put({ chartId, reviews: row?.reviews ?? [], counter: row?.counter ?? 0, updatedAt: now(), lessons })
+        return enqueue({ kind: 'progress', key: chartId })
+      })
+      notify(queued)
     },
 
     async listAttempts(chartId) {
-      return db.attempts.where('chartId').equals(chartId).toArray()
+      return (await db.attempts.where('chartId').equals(chartId).toArray()).filter((a) => !a.lesson)
     },
 
     async attemptTimestamps() {

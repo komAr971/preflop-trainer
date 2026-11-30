@@ -7,7 +7,7 @@ test('works offline after first visit', async ({ page, context }, info) => {
   await page.reload() // let the service worker control the page
   await context.setOffline(true)
   await page.reload()
-  await expect(page.locator('[data-card]')).toHaveCount(2)
+  await expect(page.locator('[data-testid=learn-progress]')).toBeVisible()
   const manifest = await page.locator('link[rel="manifest"]').getAttribute('href')
   expect(manifest).toBeTruthy()
 })

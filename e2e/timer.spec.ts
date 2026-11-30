@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { openTraining } from './helpers'
 
 test('with a 5 s limit the hand times out; answer time is shown', async ({ page }, info) => {
   await page.goto('/#/settings')
   await page.getByRole('group', { name: /(Лимит времени|time limit)/ }).getByRole('button', { name: /^5/ }).click()
   // In-app navigation: the setting is already in memory, no wait for IndexedDB.
-  await page.goto('/#/')
+  await openTraining(page)
   const timer = page.getByTestId('timer')
   await expect(timer).toHaveAttribute('data-limit', '5')
   await expect(timer).toHaveAttribute('data-seconds', /^[45]$/)

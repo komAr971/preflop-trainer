@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openTraining } from './helpers'
 
 test.skip(({ isMobile }) => !isMobile, 'phone only')
 
@@ -9,7 +10,7 @@ test('controls keep clear of the notch and the home indicator', async ({ page, c
   const cdp = await context.newCDPSession(page)
   const insets = { top: 47, topMax: 47, bottom: 34, bottomMax: 34, left: 0, leftMax: 0, right: 0, rightMax: 0 }
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
-  await page.goto('/')
+  await openTraining(page)
   await expect(page.locator('[data-card]')).toHaveCount(2)
   const height = page.viewportSize()!.height
   const bottom = async (sel: string) => {

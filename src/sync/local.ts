@@ -5,9 +5,11 @@ import {
   type ChartId,
   type ChartRecord,
   type OutboxRecord,
+  type ProgressRecord,
   type SyncState,
   type TrainerDb,
 } from '../db/repo'
+import { mergeLessons, type LessonProgress } from '../core/lessons'
 import { adoptRetired } from '../db/retired'
 import { emptyChanges, type Applied, type Changes } from './types'
 
@@ -62,6 +64,11 @@ function withoutId<T extends { id?: number }>(row: T): Omit<T, 'id'> {
   return rest
 }
 
+/** `a` has something passed that `b` lacks. */
+function passedMore(a: LessonProgress | undefined, b: LessonProgress | undefined): boolean {
+  return Object.entries(a?.passed ?? {}).some(([k, ts]) => (b?.passed[k] ?? 0) < ts)
+}
+
 /** "Name" → "Name (2)", "Name (3)"… until it is not taken. */
 export function uniqueName(name: string, taken: Set<string>): string {
   for (let i = 2; ; i++) {
@@ -113,9 +120,15 @@ export async function applyRemote(db: TrainerDb, remote: Changes, { merge = fals
     for (const r of remote.progress) {
       if (!(await live(r.chartId))) continue
       const local = await db.progress.get(r.chartId)
-      if (local && local.updatedAt >= r.updatedAt) continue
-      await db.progress.put(r)
+      const localWins = local !== undefined && local.updatedAt >= r.updatedAt
+      // Lessons passed on either device stay passed, whichever row is newer.
+      const lessons = localWins ? mergeLessons(local.lessons, r.lessons) : mergeLessons(r.lessons, local?.lessons)
+      const winner = localWins ? local : r
+      const next: ProgressRecord = { ...winner, ...(lessons && { lessons }) }
+      if (localWins && !passedMore(lessons, local.lessons)) continue
+      await db.progress.put(next)
       applied.progress.push(r.chartId)
+      if (!merge && passedMore(lessons, r.lessons)) await db.outbox.add({ kind: 'progress', key: r.chartId })
     }
 
     // Settings
@@ -155,7 +168,7 @@ export async function applyRemote(db: TrainerDb, remote: Changes, { merge = fals
       const remoteProgress = new Map(remote.progress.map((p) => [p.chartId, p]))
       for (const p of await db.progress.toArray()) {
         const r = remoteProgress.get(p.chartId)
-        if (!r || p.updatedAt > r.updatedAt) queue.push({ kind: 'progress', key: p.chartId })
+        if (!r || p.updatedAt > r.updatedAt || passedMore(p.lessons, r.lessons)) queue.push({ kind: 'progress', key: p.chartId })
       }
       if (!remote.settings) {
         const row = await db.meta.get('settings')

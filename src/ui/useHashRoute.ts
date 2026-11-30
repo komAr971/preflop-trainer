@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ChartId } from '../db/repo'
 
 export type Route =
+  | { page: 'learn' }
   | { page: 'train' }
   | { page: 'charts' }
   | { page: 'edit'; chartId: ChartId }
@@ -19,7 +20,8 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'stats') return { page: 'stats' }
   if (parts[0] === 'settings') return { page: 'settings' }
   if (parts[0] === 'draw') return { page: 'draw' }
-  return { page: 'train' }
+  if (parts[0] === 'train') return { page: 'train' }
+  return { page: 'learn' }
 }
 
 export function hrefFor(route: Route): string {
@@ -28,6 +30,7 @@ export function hrefFor(route: Route): string {
   if (route.page === 'stats') return '#/stats'
   if (route.page === 'settings') return '#/settings'
   if (route.page === 'draw') return '#/draw'
+  if (route.page === 'train') return '#/train'
   return '#/'
 }
 

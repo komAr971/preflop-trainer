@@ -3,13 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { ChartEditor } from './components/ChartEditor'
 import { ChartsPage } from './components/ChartsPage'
 import { DrawPage } from './components/DrawPage'
+import { LearnPage } from './components/LearnPage'
 import { SettingsPage } from './components/SettingsPage'
 import { StatsPage } from './components/StatsPage'
 import { TrainerPage } from './components/TrainerPage'
+import { useLesson } from './store/lessonStore'
 import { useTrainer } from './store/trainerStore'
 import { hrefFor, useHashRoute, type Route } from './ui/useHashRoute'
 
 const TABS: { route: Route; label: string; matches: Route['page'][] }[] = [
+  { route: { page: 'learn' }, label: 'nav.learn', matches: ['learn'] },
   { route: { page: 'train' }, label: 'nav.train', matches: ['train'] },
   { route: { page: 'charts' }, label: 'nav.charts', matches: ['charts', 'edit'] },
   { route: { page: 'stats' }, label: 'nav.stats', matches: ['stats'] },
@@ -26,10 +29,12 @@ export default function App() {
   const soundOn = useTrainer((s) => s.settings.sound)
   const chartId = useTrainer((s) => s.chartId)
   const updateSettings = useTrainer((s) => s.updateSettings)
+  // A lesson hand uses the same one-screen layout as training.
+  const inHand = useLesson((s) => s.session?.phase === 'play') && route.page === 'learn'
   const percent = session.total ? Math.round((session.correct / session.total) * 100) : 0
 
   return (
-    <div className={`app page-${route.page}`}>
+    <div className={`app page-${route.page}${inHand ? ' page-train' : ''}`}>
       <header className="header">
         <button
           type="button"
@@ -72,6 +77,7 @@ export default function App() {
         </button>
       </header>
 
+      {route.page === 'learn' && <LearnPage />}
       {route.page === 'train' && <TrainerPage />}
       {route.page === 'charts' && <ChartsPage />}
       {route.page === 'edit' && <ChartEditor key={route.chartId} chartId={route.chartId} />}

@@ -11,6 +11,7 @@ describe('settings', () => {
       borderlineShare: 0.7,
       learnedWindow: 200,
       learnedThreshold: 0.9,
+      openAll: false,
       dailyGoal: 100,
       sound: true,
       volume: 0.5,

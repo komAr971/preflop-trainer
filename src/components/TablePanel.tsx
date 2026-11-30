@@ -4,13 +4,12 @@ import { ActionBar } from './ActionBar'
 import { HOTKEYS, needsSize } from './actionLabels'
 import { BetSizer } from './BetSizer'
 import { Feedback } from './Feedback'
+import { useSpotText } from './spotText'
 import { Table } from './Table'
 import { useDecisionTimer } from './useDecisionTimer'
 import { usePositionName } from './usePositionName'
 import type { Action } from '../core/chart'
 import { PRESET_MULTIPLIERS, presetSize } from '../core/betPresets'
-import { fmtBb } from '../core/format'
-import type { Scenario } from '../core/scenario'
 import { useTrainer } from '../store/trainerStore'
 import { playSound, type SoundKind } from '../ui/sound'
 
@@ -19,19 +18,6 @@ const AUTO_NEXT_MS = { single: 700, multi: 500 }
 
 /** Handles a key for this table; returns true when used. */
 export type KeyHandler = (key: string, e: KeyboardEvent) => boolean
-
-function useSpotText(s: Scenario): string {
-  const { t } = useTranslation()
-  const pos = usePositionName()
-  const { spot } = s
-  if (spot.kind === 'rfi') return t('spot.rfi')
-  if (spot.kind === 'vsOpen') return t('spot.vsOpen', { villain: pos(spot.villain), amount: fmtBb(s.facingBb!) })
-  if (spot.kind === 'vsLimp') return t('spot.vsLimp', { limpers: s.limpers!.map(pos).join(', '), count: s.limpers!.length })
-  if (spot.kind === 'vs4bet') {
-    return t('spot.vs4bet', { villain: pos(spot.villain), amount: fmtBb(s.facingBb!), threeBet: fmtBb(s.heroThreeBetBb!) })
-  }
-  return t('spot.vs3bet', { villain: pos(spot.villain), amount: fmtBb(s.facingBb!), open: fmtBb(s.heroOpenBb!) })
-}
 
 interface Props {
   index: number

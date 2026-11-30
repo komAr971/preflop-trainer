@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Feedback } from './Feedback'
 import { TablePanel, type KeyHandler } from './TablePanel'
+import { trainableSpots } from '../core/lessons'
 import { useTrainer } from '../store/trainerStore'
+import { navigate } from '../ui/useHashRoute'
 import { useMediaQuery } from '../ui/useMediaQuery'
 
 /** Several tables only fit on wide screens; narrower windows play one (the choice comes back when wider). */
@@ -51,6 +53,7 @@ export function TrainerPage() {
   const active = useTrainer((s) => (s.tables.length > 1 ? s.activeTable() : 0))
   const wide = useMediaQuery(MULTI_QUERY)
   const multi = count > 1
+  const locked = useTrainer((s) => trainableSpots(s.chart, s.lessons, s.settings.openAll).length === 0)
 
   useEffect(() => {
     useTrainer.getState().setTableCount(wide ? wanted : 1)
@@ -76,7 +79,7 @@ export function TrainerPage() {
   // One keyboard listener: keys go to the review panel when open, else to the active table.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!ready || e.ctrlKey || e.metaKey || e.altKey) return
+      if (!ready || locked || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.target instanceof HTMLInputElement) return
       const key = e.key.toLowerCase()
       const s = useTrainer.getState()
@@ -92,9 +95,21 @@ export function TrainerPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [ready])
+  }, [ready, locked])
 
   if (!ready) return null
+  if (locked)
+    return (
+      <main className="train-locked" data-testid="train-locked">
+        <p>{t('train.locked')}</p>
+        <button type="button" className="primary-btn" onClick={() => navigate({ page: 'learn' })}>
+          {t('train.toLearn')}
+        </button>
+        <button type="button" className="secondary-btn" onClick={() => updateSettings({ openAll: true })}>
+          {t('train.openAll')}
+        </button>
+      </main>
+    )
 
   return (
     <main className={`main${multi ? ' main-multi' : ''}`}>

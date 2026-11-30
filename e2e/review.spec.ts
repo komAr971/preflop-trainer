@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openTraining } from './helpers'
 
 const status = (page: Page) => page.getByRole('status')
 const answer = (page: Page, name: RegExp) => page.getByRole('button', { name }).click()
@@ -17,7 +18,7 @@ async function questionId(page: Page) {
 
 test('a mistake comes back as the 3rd question with a review badge', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'one browser is enough')
-  await page.goto(process.env.E2E_URL ?? '/')
+  await openTraining(page, process.env.E2E_URL)
 
   // Make a mistake: keep pressing the first action until it is wrong.
   let missed = ''

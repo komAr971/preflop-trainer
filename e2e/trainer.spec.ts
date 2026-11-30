@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { openTraining } from './helpers'
 
 test('plays a few hands', async ({ page }, info) => {
-  await page.goto('/')
+  await openTraining(page)
   await expect(page.locator('[data-position]')).toHaveCount(6)
   await expect(page.locator('[data-card]')).toHaveCount(2)
   await expect(page.locator('svg.table')).toHaveAttribute('data-layout', info.project.name === 'mobile' ? 'portrait' : 'landscape')
@@ -20,7 +21,7 @@ test('plays a few hands', async ({ page }, info) => {
 })
 
 test('raise with the bet sizer; a mistake shows why and the chart', async ({ page }, info) => {
-  await page.goto('/')
+  await openTraining(page)
   // Skip hands where raising is an all-in (no sizer).
   for (let i = 0; i < 20 && (await page.getByRole('slider').isDisabled()); i++) {
     await page.locator('.action-bar .action').first().click()
@@ -46,7 +47,7 @@ test('raise with the bet sizer; a mistake shows why and the chart', async ({ pag
 })
 
 test('a mistake opens a centred modal that fits the screen; Esc goes on', async ({ page }) => {
-  await page.goto('/')
+  await openTraining(page)
   for (let i = 0; i < 30 && (await page.getByTestId('why').count()) === 0; i++) {
     await page.keyboard.press('Space')
     await page.locator('.action-bar .action').first().click()

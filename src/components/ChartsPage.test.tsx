@@ -59,7 +59,7 @@ describe('ChartsPage', () => {
     const copyName = `${starterChart.name} (копия)`
     const copyRow = (await screen.findByText(copyName)).closest('li')!
 
-    await user.click(within(copyRow).getByRole('button', { name: 'Тренировать' }))
+    await user.click(within(copyRow).getByRole('button', { name: 'Учить' }))
     await waitFor(() => expect(useTrainer.getState().chartId).not.toBe(STARTER_ID))
 
     await user.click(within(copyRow).getByRole('button', { name: 'Удалить' }))

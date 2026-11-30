@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { openTraining } from './helpers'
 
 test('draw a chart from memory and see it in stats', async ({ page }, info) => {
-  await page.goto('/')
+  await openTraining(page)
   // On phones the link lives in the burger menu.
   const burger = page.getByRole('button', { name: /^(Меню|Menu)$/ })
   if (await burger.isVisible()) await burger.click()

@@ -7,10 +7,10 @@ import { correctActions, mulberry32 } from './core/trainer'
 import i18n, { setLanguage } from './i18n'
 import { useTrainer } from './store/trainerStore'
 
-const actionLabel = { fold: /^(Фолд|Fold)/, call: /^(Колл|Call|Лимп|Limp)/, raise: /^(Рейз|Raise|3-бет|4-бет|3-bet|4-bet)/ }
+const actionLabel = { fold: /^(Фолд|Fold)/, call: /^(Колл|Call|Лимп|Limp)/, raise: /^(Рейз|Raise|3-бет|4-бет|Олл-ин|Изо|3-bet|4-bet)/ }
 
 beforeEach(() => {
-  window.location.hash = ''
+  window.location.hash = '#/train'
   setLanguage('ru')
   const { chart } = useTrainer.getState()
   act(() => useTrainer.getState().reset(chart, mulberry32(42)))
@@ -62,7 +62,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'EN' }))
     expect(i18n.language).toBe('en')
     act(() => {
-      window.location.hash = '#/'
+      window.location.hash = '#/train'
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
     expect(await screen.findByRole('button', { name: /^Fold/ })).toBeInTheDocument()

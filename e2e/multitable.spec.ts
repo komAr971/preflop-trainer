@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { openTraining } from './helpers'
 
 test.describe('multitabling (wide screen)', () => {
   test.skip(({ isMobile }) => isMobile, 'wide screens only')
   test.use({ viewport: { width: 1600, height: 900 } })
 
   test('four tables fit the screen; hotkeys go to the highlighted table', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     await page.getByRole('group', { name: /(Столы|Tables)/ }).getByRole('button', { name: '4' }).click()
     const cells = page.getByTestId('table-cell')
     await expect(cells).toHaveCount(4)
@@ -29,7 +30,7 @@ test.describe('multitabling (wide screen)', () => {
   })
 
   test('a mistake stops only its table; "Why?" opens the review panel, Space goes on', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     await page.getByRole('group', { name: /(Столы|Tables)/ }).getByRole('button', { name: '2' }).click()
     await expect(page.getByTestId('table-cell')).toHaveCount(2)
     const why = page.getByRole('button', { name: /^(Почему\?|Why\?)$/ })
@@ -50,7 +51,7 @@ test.describe('multitabling (wide screen)', () => {
   })
 
   test('a narrow window plays one table and gets the choice back when wide again', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     await page.getByRole('group', { name: /(Столы|Tables)/ }).getByRole('button', { name: '3' }).click()
     await expect(page.getByTestId('table-cell')).toHaveCount(3)
     await page.setViewportSize({ width: 800, height: 900 })

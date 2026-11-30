@@ -1536,3 +1536,238 @@ kbd {
 .tables-grid:not(.multi) > .table-cell {
   display: contents;
 }
+
+/* ── learning ── */
+.learn {
+  max-width: 640px;
+  margin: 12px auto 0;
+}
+.learn h2 {
+  font-size: 1.05rem;
+  margin: 20px 0 8px;
+}
+.learn-top {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.learn-chart,
+.learn-progress {
+  margin: 0 0 4px;
+}
+.learn-chart {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.learn-progress {
+  font-weight: 600;
+}
+.learn progress,
+.lesson-head progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.primary-btn,
+.secondary-btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  cursor: pointer;
+}
+.primary-btn {
+  background: var(--accent);
+  color: #fff;
+}
+.primary-btn small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.9;
+}
+.secondary-btn {
+  background: var(--surface);
+  color: var(--text);
+}
+.learn-section ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.learn-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.learn-item.is-open {
+  border-color: var(--accent);
+}
+.learn-item.is-locked {
+  opacity: 0.55;
+}
+.learn-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.learn-open:disabled {
+  cursor: default;
+}
+.learn-mark {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  color: var(--accent);
+}
+.learn-exam,
+.lesson-back,
+.lesson-hint,
+.lesson-exit {
+  flex: none;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.tag-weak {
+  flex: none;
+  margin-left: 0;
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lesson-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.lesson-head progress {
+  flex: 1;
+  min-width: 40px;
+}
+.lesson-step {
+  flex: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.lesson-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.landmarks {
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.look-chart {
+  width: min(100%, 520px);
+  margin: 8px auto;
+}
+.legend {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin: 4px 0;
+  font-size: 0.85rem;
+}
+.legend span::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.legend-raise::before {
+  background: var(--raise);
+}
+.legend-call::before {
+  background: var(--call);
+}
+.legend-fold::before {
+  background: var(--fold);
+}
+.look-actions {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.result-score {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 4px 0;
+}
+.result-score.ok {
+  color: var(--ok);
+}
+.result-score.bad {
+  color: var(--bad);
+}
+.result-title {
+  margin: 0;
+  color: var(--muted);
+}
+.mistakes {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.mistakes li {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.mistakes summary {
+  cursor: pointer;
+}
+.hint-modal {
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  overflow-y: auto;
+  width: min(560px, 100%, calc(100dvh - 160px));
+}
+.train-locked {
+  max-width: 520px;
+  margin: 32px auto;
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}

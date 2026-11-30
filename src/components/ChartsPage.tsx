@@ -75,7 +75,7 @@ export function ChartsPage() {
 
   const onTrain = async (c: ChartSummary) => {
     await selectChart(c.id)
-    navigate({ page: 'train' })
+    navigate({ page: 'learn' })
   }
 
   return (

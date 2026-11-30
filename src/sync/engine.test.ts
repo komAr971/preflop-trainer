@@ -71,7 +71,7 @@ describe('sync', () => {
     expect(applied).toMatchObject({ attempts: 1, drawings: 1, progress: [STARTER_ID] })
     expect((await pc.repo.listAttempts(STARTER_ID))[0]).toMatchObject({ action: null, timedOut: true, answerMs: 10000 })
     expect((await pc.repo.listDrawings(STARTER_ID))[0].score).toBe(88)
-    expect(await pc.repo.loadProgress(STARTER_ID)).toEqual({ reviews: [review], counter: 7 })
+    expect(await pc.repo.loadProgress(STARTER_ID)).toMatchObject({ reviews: [review], counter: 7 })
   })
 
   it('renames an own chart whose name the account already has', async () => {
@@ -164,6 +164,27 @@ describe('sync', () => {
     const tablet = device()
     await signInSync(tablet.db, remote, 'u')
     expect(await tablet.repo.listAttempts(id)).toHaveLength(2)
+  })
+
+  it('lessons passed on both devices stay passed on both', async () => {
+    await signInSync(phone.db, remote, 'u')
+    await signInSync(pc.db, remote, 'u')
+    await phone.repo.saveLessons(STARTER_ID, { passed: { 'rfi:UTG': 1 }, missed: {} })
+    await pc.repo.saveLessons(STARTER_ID, { passed: { 'rfi:HJ': 2 }, missed: {} })
+    await pc.repo.recordAttempt(attempt(5), [], 9)
+    await syncOnce(phone.db, remote)
+    await syncOnce(pc.db, remote)
+    await syncOnce(phone.db, remote)
+    for (const d of [phone, pc]) {
+      const p = await d.repo.loadProgress(STARTER_ID)
+      expect(p.lessons.passed).toEqual({ 'rfi:UTG': 1, 'rfi:HJ': 2 })
+      expect(p.counter).toBe(9)
+    }
+    // Nothing left to send back and forth.
+    const before = remote.pushes
+    await syncOnce(pc.db, remote)
+    await syncOnce(phone.db, remote)
+    expect(remote.pushes).toBe(before)
   })
 
   it('deleting the cloud data stops sync and keeps local data', async () => {

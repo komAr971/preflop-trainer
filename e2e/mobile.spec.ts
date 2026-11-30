@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openTraining } from './helpers'
 
 /** The table takes the free height: an empty-looking screen (0 px table) must fail. */
 async function expectBigTable(page: Page) {
@@ -10,7 +11,7 @@ test.describe('phone layout', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone only')
 
   test('table, bet sizer and actions fit one screen without scrolling', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     await expect(page.locator('[data-card]')).toHaveCount(2)
     for (const loc of [page.locator('svg.table'), page.locator('.action-bar'), page.locator('.action').last()]) {
       await expect(loc).toBeInViewport({ ratio: 1 })
@@ -22,7 +23,7 @@ test.describe('phone layout', () => {
   })
 
   test('burger menu opens navigation and closes after navigating', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     await expect(page.getByRole('link', { name: /^(Чарты|Charts)$/ })).toBeHidden()
     await page.getByRole('button', { name: /^(Меню|Menu)$/ }).click()
     await page.screenshot({ path: 'test-results/phone-menu.png' })
@@ -32,7 +33,7 @@ test.describe('phone layout', () => {
   })
 
   test('size input selects its value on focus', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     for (let i = 0; i < 20 && (await page.getByRole('slider').isDisabled()); i++) {
       await page.locator('.action-bar .action').first().click()
       await page.keyboard.press('Space')
@@ -50,7 +51,7 @@ test.describe('small phone (375×667)', () => {
   test.use({ viewport: { width: 375, height: 667 } })
 
   test('still fits one screen', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     await expect(page.locator('[data-card]')).toHaveCount(2)
     await expect(page.locator('.action').last()).toBeInViewport({ ratio: 1 })
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true)
@@ -59,7 +60,7 @@ test.describe('small phone (375×667)', () => {
   })
 
   test('the mistake modal fits without scrolling', async ({ page }) => {
-    await page.goto('/')
+    await openTraining(page)
     for (let i = 0; i < 30 && (await page.getByTestId('why').count()) === 0; i++) {
       await page.keyboard.press('Space')
       await page.locator('.action-bar .action').first().click()

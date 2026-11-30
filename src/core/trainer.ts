@@ -58,7 +58,7 @@ export function neighbors(hand: Hand): Hand[] {
   return out
 }
 
-function weightedByCombos(hands: readonly Hand[], rng: Rng): Hand {
+export function weightedByCombos(hands: readonly Hand[], rng: Rng): Hand {
   const total = hands.reduce((s, h) => s + combosOf(h), 0)
   let x = rng() * total
   for (const h of hands) {

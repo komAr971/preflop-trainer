@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { openTraining } from './helpers'
 
 test('stats reflect played hands; settings persist', async ({ page }, info) => {
-  await page.goto('/')
+  await openTraining(page)
   for (let i = 0; i < 5; i++) {
     // First available action (BB facing limps has no Fold button).
     await page.locator('.action-bar .action').first().click()

@@ -14,6 +14,8 @@ export const settingsSchema = z.object({
   /** A spot is learned when accuracy over the last `learnedWindow` hands ≥ `learnedThreshold`. */
   learnedWindow: z.number().int().min(10).max(2000).default(200),
   learnedThreshold: z.number().min(0.5).max(1).default(0.9),
+  /** Training deals every spot of the chart, not only the ones passed in lessons. */
+  openAll: z.boolean().default(false),
   dailyGoal: z.number().int().min(1).max(5000).default(100),
   sound: z.boolean().default(true),
   volume: z.number().min(0).max(1).default(0.5),

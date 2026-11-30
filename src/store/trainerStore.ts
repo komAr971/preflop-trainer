@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import { parseChart, type Action, type Chart, type Frequencies, type SpotKey } from '../core/chart'
 import type { Hand } from '../core/hands'
+import { EMPTY_LESSONS, dealHand, isDealable, trainableSpots, type LessonCard, type LessonProgress } from '../core/lessons'
 import { dueItem, onAnswer, type ReviewItem } from '../core/review'
 import { buildScenario, type Scenario, type SizeRule } from '../core/scenario'
-import { actionForRoll, correctActions, dealCards, pickHand, rollD100, sizeMatches, type Card, type Rng } from '../core/trainer'
+import { actionForRoll, correctActions, dealCards, rollD100, sizeMatches, type Card, type Rng } from '../core/trainer'
 import { elapsedMs, pauseClock, resumeClock, startClock, type Clock } from '../core/timer'
 import { DEFAULT_SETTINGS, type Settings } from '../core/settings'
 import { starterChart } from '../data/starterChart'
@@ -58,6 +59,8 @@ interface TrainerState {
   /** Questions answered with this chart (drives the review queue). */
   counter: number
   reviews: ReviewItem[]
+  /** Learning progress with the active chart. */
+  lessons: LessonProgress
   /** Tables in play (1–4); counter, session and the review queue are shared. */
   tables: TableSlot[]
   /** Next question id (unique across tables). */
@@ -82,6 +85,8 @@ interface TrainerState {
   init: (repo: Repo) => Promise<void>
   /** Switches training to another saved chart. */
   selectChart: (chartId: ChartId) => Promise<void>
+  /** Saves learning progress; training follows it. */
+  setLessons: (lessons: LessonProgress) => void
   updateSettings: (patch: Partial<Settings>) => void
   /** Bumped when another device's changes arrived: lists and stats reload. */
   dataVersion: number
@@ -99,23 +104,30 @@ function compile(file: unknown): Chart {
 
 const starter = compile(starterChart)
 
-type Deal = Pick<TrainerState, 'chart' | 'rng' | 'settings' | 'reviews' | 'counter'>
+type Deal = Pick<TrainerState, 'chart' | 'rng' | 'settings' | 'reviews' | 'counter' | 'lessons'>
 
 /** `busy` — hands on the other tables: a review hand is never dealt twice at once. */
 function makeQuestion(s: Deal, id: number, busy: Question[] = []): Question {
   const { chart, rng } = s
-  const free = s.reviews.filter((r) => !busy.some((q) => q.spotKey === r.spotKey && q.hand === r.hand))
+  const open = trainableSpots(chart, s.lessons, s.settings.openAll)
+  // Nothing passed yet: the page shows a notice instead of the hand.
+  const keys = open.length ? open : [...chart.spots.keys()]
+  const free = s.reviews.filter((r) => keys.includes(r.spotKey) && isDealable(chart, r) && !busy.some((q) => q.spotKey === r.spotKey && q.hand === r.hand))
   // The question being built will be answered as number counter + 1.
   const due = dueItem(free, s.counter + 1)
   let spotKey: SpotKey
   let hand: Hand
-  if (due && chart.spots.has(due.spotKey)) {
+  if (due) {
     ;({ spotKey, hand } = due)
   } else {
-    const keys = [...chart.spots.keys()]
     spotKey = keys[Math.floor(rng() * keys.length)]
-    hand = pickHand(chart.spots.get(spotKey)!, rng, s.settings.borderlineShare)
+    hand = dealHand(chart, spotKey, rng, s.settings.borderlineShare)
   }
+  return { ...cardQuestion(chart, { spotKey, hand }, id, rng), isReview: due !== undefined }
+}
+
+/** A question about a given hand. */
+export function cardQuestion(chart: Chart, { spotKey, hand }: LessonCard, id: number, rng: Rng): Question {
   const spot = chart.spots.get(spotKey)!
   return {
     id,
@@ -124,7 +136,7 @@ function makeQuestion(s: Deal, id: number, busy: Question[] = []): Question {
     cards: dealCards(hand, rng),
     scenario: buildScenario(spot, chart.sizings, rng),
     freqs: spot.hands.get(hand)!,
-    isReview: due !== undefined && due.spotKey === spotKey && due.hand === hand,
+    isReview: false,
     roll: rollD100(rng),
   }
 }
@@ -133,7 +145,7 @@ function acceptedActions(q: Question, settings: Settings): Action[] {
   return settings.mixedMode === 'rng' ? [actionForRoll(q.freqs, q.roll)] : correctActions(q.freqs, settings.threshold)
 }
 
-const base = { chart: starter, rng: Math.random, settings: DEFAULT_SETTINGS, reviews: [], counter: 0 }
+const base = { chart: starter, rng: Math.random, settings: DEFAULT_SETTINGS, reviews: [], counter: 0, lessons: EMPTY_LESSONS }
 
 const slot = (question: Question): TableSlot => ({ question, answer: null, clock: null, waitingSince: null })
 
@@ -157,6 +169,16 @@ export const useTrainer = create<TrainerState>()((set, get) => {
         x.clock ? { ...x, clock: isPaused(s, i) ? pauseClock(x.clock, now) : resumeClock(x.clock, now) } : x,
       ),
     })
+  }
+
+  /** Hands of spots that are not (or no longer) open for training are dealt anew. */
+  const redealClosed = () => {
+    const s = get()
+    const open = new Set(trainableSpots(s.chart, s.lessons, s.settings.openAll))
+    if (!open.size) return
+    let { nextId } = s
+    const tables = s.tables.map((x) => (x.answer || open.has(x.question.spotKey) ? x : slot(makeQuestion(s, nextId++))))
+    if (nextId !== s.nextId) set({ tables, nextId })
   }
 
   return {
@@ -317,16 +339,24 @@ export const useTrainer = create<TrainerState>()((set, get) => {
     } catch (e) {
       console.error('Saved chart is invalid, falling back to starter', e)
     }
-    const { reviews, counter } = await repo.loadProgress(id)
+    const { reviews, counter, lessons } = await repo.loadProgress(id)
     await repo.setActiveChartId(id)
-    const s = { ...get(), chart, reviews, counter }
+    const s = { ...get(), chart, reviews, counter, lessons }
     const count = get().tables.length
-    set({ chartId: id, chart, reviews, counter, tables: dealTables(s, count, s.nextId), nextId: s.nextId + count, reviewing: null })
+    set({ chartId: id, chart, reviews, counter, lessons, tables: dealTables(s, count, s.nextId), nextId: s.nextId + count, reviewing: null })
+  },
+
+  setLessons: (lessons) => {
+    set({ lessons })
+    redealClosed()
+    const { repo, chartId } = get()
+    repo?.saveLessons(chartId, lessons).catch((e) => console.error('Failed to save lessons', e))
   },
 
   updateSettings: (patch) => {
     const settings = { ...get().settings, ...patch }
     set({ settings })
+    if (patch.openAll !== undefined) redealClosed()
     get()
       .repo?.saveSettings(settings)
       .catch((e) => console.error('Failed to save settings', e))
@@ -343,11 +373,14 @@ export const useTrainer = create<TrainerState>()((set, get) => {
     } else if (changed.progress.includes(active)) {
       set(await repo.loadProgress(active))
     }
+    redealClosed()
     set({ dataVersion: get().dataVersion + 1 })
   },
 
   reset: (chart, rng = Math.random, now = Date.now) => {
-    const s = { ...get(), chart, rng, reviews: [], counter: 0 }
+    // Tests train on the whole chart unless they say otherwise.
+    const lessons: LessonProgress = { passed: Object.fromEntries([...chart.spots.keys()].map((k) => [k, 0])), missed: {} }
+    const s = { ...get(), chart, rng, reviews: [], counter: 0, lessons }
     set({
       ready: true,
       repo: null,
@@ -357,6 +390,7 @@ export const useTrainer = create<TrainerState>()((set, get) => {
       now,
       reviews: [],
       counter: 0,
+      lessons,
       tables: dealTables(s, 1, 0),
       nextId: 1,
       hidden: false,

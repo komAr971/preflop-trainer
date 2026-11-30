@@ -93,6 +93,11 @@ export function SettingsPage() {
 
       <section>
         <h2>{t('settings.training')}</h2>
+        <label className="setting setting-inline">
+          <input type="checkbox" checked={settings.openAll} onChange={(e) => update({ openAll: e.target.checked })} />
+          <span>{t('settings.openAll')}</span>
+          <small>{t('settings.openAllHint')}</small>
+        </label>
         <div className="setting">
           <span>{t('settings.timeLimit')}</span>
           <div className="lang" role="group" aria-label={t('settings.timeLimit')}>

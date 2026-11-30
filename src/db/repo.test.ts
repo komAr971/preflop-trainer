@@ -55,15 +55,15 @@ describe('Dexie repo', () => {
       [review],
       1,
     )
-    expect(await repo.loadProgress(STARTER_ID)).toEqual({ reviews: [review], counter: 1 })
-    expect(await repo.loadProgress('missing')).toEqual({ reviews: [], counter: 0 })
+    expect(await repo.loadProgress(STARTER_ID)).toMatchObject({ reviews: [review], counter: 1 })
+    expect(await repo.loadProgress('missing')).toMatchObject({ reviews: [], counter: 0 })
 
     await repo.recordAttempt(
       { chartId: STARTER_ID, spotKey: 'rfi:CO', hand: 'K9o', action: 'raise', correct: true, ts: 2 },
       [],
       2,
     )
-    expect(await repo.loadProgress(STARTER_ID)).toEqual({ reviews: [], counter: 2 })
+    expect(await repo.loadProgress(STARTER_ID)).toMatchObject({ reviews: [], counter: 2 })
   })
 
   it('lists attempts per chart and all timestamps', async () => {
@@ -106,7 +106,7 @@ describe('Dexie repo', () => {
     expect((await repo.listCharts()).some((c) => c.id === id)).toBe(false)
     expect(await repo.listAttempts(id)).toEqual([])
     expect(await repo.listDrawings(id)).toEqual([])
-    expect(await repo.loadProgress(id)).toEqual({ reviews: [], counter: 0 })
+    expect(await repo.loadProgress(id)).toMatchObject({ reviews: [], counter: 0 })
     expect(await db.ownCharts.get(id)).toMatchObject({ deleted: true })
   })
 })
@@ -185,8 +185,8 @@ describe('migration to UUID chart ids', () => {
     expect(await r.listAttempts(STARTER_ID)).toHaveLength(1)
     expect(await r.listAttempts(-1)).toHaveLength(1)
     expect(new Set((await migrated.attempts.toArray()).map((x) => x.gid)).size).toBe(3)
-    expect(await r.loadProgress(idA)).toEqual({ reviews: [{ spotKey: 'rfi:CO', hand: 'AA', box: 1, due: 9 }], counter: 12 })
-    expect(await r.loadProgress(STARTER_ID)).toEqual({ reviews: [{ spotKey: 'rfi:BTN', hand: 'K9o', box: 0, due: 4 }], counter: 3 })
+    expect(await r.loadProgress(idA)).toMatchObject({ reviews: [{ spotKey: 'rfi:CO', hand: 'AA', box: 1, due: 9 }], counter: 12 })
+    expect(await r.loadProgress(STARTER_ID)).toMatchObject({ reviews: [{ spotKey: 'rfi:BTN', hand: 'K9o', box: 0, due: 4 }], counter: 3 })
     expect((await r.listDrawings(idB))[0]).toMatchObject({ score: 70, gid: expect.stringMatching(UUID) })
     expect((await r.getSettings()).dailyGoal).toBe(77)
     expect(await migrated.meta.get(`counter:${a}`)).toBeUndefined()
@@ -205,7 +205,7 @@ describe('retired built-in charts', () => {
     const id = await repo.saveChart(file)
     expect(await repo.listAttempts(id)).toHaveLength(1)
     expect(await repo.listDrawings(id)).toHaveLength(1)
-    expect(await repo.loadProgress(id)).toEqual({ reviews: [review], counter: 7 })
+    expect(await repo.loadProgress(id)).toMatchObject({ reviews: [review], counter: 7 })
     expect(await repo.listAttempts(-1)).toEqual([])
     expect(await repo.listAttempts(-2)).toHaveLength(1)
   })
@@ -227,7 +227,7 @@ describe('retired built-in charts', () => {
     await repo.recordAttempt({ ...att, chartId: id }, [], 3)
     await repo.recordAttempt({ ...att, chartId: -1 }, [review], 7)
     await repo.saveChart(file, id)
-    expect(await repo.loadProgress(id)).toEqual({ reviews: [], counter: 3 })
+    expect(await repo.loadProgress(id)).toMatchObject({ reviews: [], counter: 3 })
     expect(await repo.listAttempts(id)).toHaveLength(2)
   })
 })

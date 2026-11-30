@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { openTraining } from './helpers'
 
 test('×3 sets the raise to three times the bet in front', async ({ page }, info) => {
-  await page.goto('/')
+  await openTraining(page)
   // Skip hands where raising is an all-in (no sizer).
   for (let i = 0; i < 20 && (await page.getByRole('slider').isDisabled()); i++) {
     await page.locator('.action-bar .action').first().click()
