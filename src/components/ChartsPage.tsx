@@ -31,14 +31,20 @@ export function ChartsPage() {
 
   if (!repo) return <p className="notice error">{t('charts.noStorage')}</p>
 
-  const onImport = async (file: File) => {
-    const res = parseChartJson(await readText(file))
-    if (!res.ok) {
-      setNotice({ kind: 'error', text: t('charts.importFailed', { file: file.name }), details: res.errors })
-      return
+  /** Every valid file is saved; an invalid one stops the import and is reported. */
+  const onImport = async (files: File[]) => {
+    const names: string[] = []
+    for (const file of files) {
+      const res = parseChartJson(await readText(file))
+      if (!res.ok) {
+        setNotice({ kind: 'error', text: t('charts.importFailed', { file: file.name }), details: res.errors })
+        await refresh()
+        return
+      }
+      await repo.saveChart(res.file)
+      names.push(res.file.name)
     }
-    await repo.saveChart(res.file)
-    setNotice({ kind: 'ok', text: t('charts.imported', { name: res.file.name }) })
+    setNotice({ kind: 'ok', text: t('charts.imported', { name: names.join('», «') }) })
     await refresh()
   }
 
@@ -84,13 +90,14 @@ export function ChartsPage() {
         <input
           ref={fileInput}
           type="file"
+          multiple
           accept=".json,application/json"
           hidden
           data-testid="import-input"
           onChange={(e) => {
-            const file = e.target.files?.[0]
+            const files = [...(e.target.files ?? [])]
             e.target.value = ''
-            if (file) void onImport(file)
+            if (files.length) void onImport(files)
           }}
         />
       </div>

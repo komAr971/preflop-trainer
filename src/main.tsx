@@ -4,6 +4,7 @@ import './i18n'
 import './index.css'
 import App from './App.tsx'
 import { TrainerDb, createDexieRepo } from './db/repo'
+import { adoptRetired } from './db/retired'
 import { useTrainer } from './store/trainerStore'
 import { useAccount } from './sync/account'
 import { firebaseConfig } from './sync/firebaseConfig'
@@ -14,9 +15,11 @@ installSoundUnlock()
 const db = new TrainerDb()
 const repo = createDexieRepo(db, { onLocalChange: () => useAccount.getState().scheduleSync() })
 
-void useTrainer
-  .getState()
-  .init(repo)
+// A chart with a retired built-in's name may already be here.
+void db
+  .transaction('rw', [db.ownCharts, db.attempts, db.progress, db.meta, db.drawings], () => adoptRetired(db))
+  .catch((e) => console.error('Moving old chart history failed', e))
+  .then(() => useTrainer.getState().init(repo))
   .then(() =>
     useAccount.getState().init({
       db,

@@ -60,7 +60,7 @@ export const ru = {
     newName: 'Мой чарт',
     copyName: '{{name}} (копия)',
     copied: 'Создана копия «{{name}}»',
-    imported: 'Импортирован чарт «{{name}}»',
+    imported: 'Импортировано: «{{name}}»',
     importFailed: 'Файл {{file}} не импортирован:',
     moreErrors: 'и ещё {{count}}',
     confirmDelete: 'Удалить чарт «{{name}}» вместе с его статистикой?',

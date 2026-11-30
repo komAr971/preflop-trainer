@@ -8,6 +8,7 @@ import {
   type SyncState,
   type TrainerDb,
 } from '../db/repo'
+import { adoptRetired } from '../db/retired'
 import { emptyChanges, type Applied, type Changes } from './types'
 
 /** The device side of sync: reads the outbox and applies cloud changes without queuing them back. */
@@ -139,6 +140,11 @@ export async function applyRemote(db: TrainerDb, remote: Changes, { merge = fals
     for (const d of remote.drawings) if (!drawingGids.has(d.gid) && (await live(d.chartId))) newDrawings.push(d)
     await db.drawings.bulkAdd(newDrawings)
     applied.drawings = newDrawings.length
+
+    const adopted = await adoptRetired(db)
+    applied.progress.push(...adopted)
+    if (!merge && adopted.length && (await db.meta.get('sync')))
+      await db.outbox.bulkAdd(adopted.map((key) => ({ kind: 'progress' as const, key })))
 
     if (merge) {
       const remoteCharts = new Map(remote.charts.map((c) => [c.id, c]))

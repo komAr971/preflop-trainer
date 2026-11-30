@@ -88,14 +88,11 @@ describe('Dexie repo', () => {
     expect((await repo.listDrawings('a')).map((d) => d.score)).toEqual([80, 90])
   })
 
-  it('ships the Greenline charts as read-only built-ins that can be activated', async () => {
+  it('ships only the starter chart', async () => {
     const list = await repo.listCharts()
-    expect(list.filter((c) => c.builtin).map((c) => c.id)).toEqual(BUILTIN_CHARTS.map((c) => c.id))
-    expect((await repo.getChart(-1))?.name).toMatch(/Greenline/)
-    await expect(repo.saveChart(starterChart, -1)).rejects.toThrow()
+    expect(list.map((c) => c.id)).toEqual([STARTER_ID])
+    expect(BUILTIN_CHARTS).toHaveLength(1)
     await repo.setActiveChartId(-1)
-    expect(await repo.getActiveChartId()).toBe(-1)
-    await repo.setActiveChartId(-99)
     expect(await repo.getActiveChartId()).toBe(STARTER_ID)
   })
 
@@ -193,5 +190,44 @@ describe('migration to UUID chart ids', () => {
     expect((await r.listDrawings(idB))[0]).toMatchObject({ score: 70, gid: expect.stringMatching(UUID) })
     expect((await r.getSettings()).dailyGoal).toBe(77)
     expect(await migrated.meta.get(`counter:${a}`)).toBeUndefined()
+  })
+})
+
+describe('retired built-in charts', () => {
+  const att = { spotKey: 'rfi:CO', hand: 'AA', action: 'raise' as const, correct: true, ts: 1 }
+  const review = { spotKey: 'rfi:CO', hand: 'K9o', box: 0, due: 4 }
+  const file = { ...starterChart, name: 'Greenline 2026 — стандарт' }
+
+  it('their history moves to the imported chart with the same name', async () => {
+    await repo.recordAttempt({ ...att, chartId: -1 }, [review], 7)
+    await repo.recordAttempt({ ...att, chartId: -2 }, [], 1)
+    await repo.recordDrawing({ chartId: -1, spotKey: 'rfi:CO', score: 70, ts: 1 })
+    const id = await repo.saveChart(file)
+    expect(await repo.listAttempts(id)).toHaveLength(1)
+    expect(await repo.listDrawings(id)).toHaveLength(1)
+    expect(await repo.loadProgress(id)).toEqual({ reviews: [review], counter: 7 })
+    expect(await repo.listAttempts(-1)).toEqual([])
+    expect(await repo.listAttempts(-2)).toHaveLength(1)
+  })
+
+  it('keeps the chart active and sends the moved review queue to the cloud', async () => {
+    await repo.recordAttempt({ ...att, chartId: -1 }, [review], 7)
+    await db.meta.put({ key: 'activeChartId', value: -1 })
+    await db.meta.put({ key: 'sync', value: { uid: 'u', cursor: 0 } })
+    const id = await repo.saveChart(file)
+    expect(await repo.getActiveChartId()).toBe(id)
+    expect((await db.outbox.toArray()).map(({ kind, key }) => ({ kind, key }))).toEqual([
+      { kind: 'chart', key: id },
+      { kind: 'progress', key: id },
+    ])
+  })
+
+  it('never replaces progress already made with the imported chart', async () => {
+    const id = await repo.saveChart(file)
+    await repo.recordAttempt({ ...att, chartId: id }, [], 3)
+    await repo.recordAttempt({ ...att, chartId: -1 }, [review], 7)
+    await repo.saveChart(file, id)
+    expect(await repo.loadProgress(id)).toEqual({ reviews: [], counter: 3 })
+    expect(await repo.listAttempts(id)).toHaveLength(2)
   })
 })

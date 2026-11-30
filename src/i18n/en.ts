@@ -62,7 +62,7 @@ export const en: Messages = {
     newName: 'My chart',
     copyName: '{{name}} (copy)',
     copied: 'Copied “{{name}}”',
-    imported: 'Imported chart “{{name}}”',
+    imported: 'Imported: «{{name}}»',
     importFailed: 'File {{file}} was not imported:',
     moreErrors: 'and {{count}} more',
     confirmDelete: 'Delete chart “{{name}}” with its statistics?',

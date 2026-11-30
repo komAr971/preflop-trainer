@@ -148,6 +148,24 @@ describe('sync', () => {
     expect((await phone.repo.loadProgress(STARTER_ID)).counter).toBe(8)
   })
 
+  it('history of a retired built-in chart follows the imported chart on every device', async () => {
+    await phone.repo.recordAttempt(attempt(1, -1), [], 5)
+    await signInSync(phone.db, remote, 'u')
+    await signInSync(pc.db, remote, 'u')
+    await pc.repo.recordAttempt(attempt(2, -1), [], 6)
+    const id = await pc.repo.saveChart(chart('Greenline 2026 — стандарт'))
+    await syncOnce(pc.db, remote)
+    await syncOnce(phone.db, remote)
+    for (const d of [pc, phone]) {
+      expect((await d.repo.listAttempts(id)).map((a) => a.ts).sort()).toEqual([1, 2])
+      expect(await d.repo.listAttempts(-1)).toEqual([])
+      expect((await d.repo.loadProgress(id)).counter).toBe(6)
+    }
+    const tablet = device()
+    await signInSync(tablet.db, remote, 'u')
+    expect(await tablet.repo.listAttempts(id)).toHaveLength(2)
+  })
+
   it('deleting the cloud data stops sync and keeps local data', async () => {
     await phone.repo.recordAttempt(attempt(1), [], 1)
     await signInSync(phone.db, remote, 'u')

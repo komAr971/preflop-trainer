@@ -35,7 +35,7 @@ describe('ChartsPage', () => {
     const user = userEvent.setup()
     render(<ChartsPage />)
     await user.upload(screen.getByTestId('import-input'), jsonFile('mine.json', { ...starterChart, name: 'Импортный' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Импортирован чарт «Импортный»')
+    expect(await screen.findByRole('status')).toHaveTextContent('Импортировано: «Импортный»')
     expect(await screen.findByText('Импортный')).toBeInTheDocument()
   })
 

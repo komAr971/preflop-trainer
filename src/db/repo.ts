@@ -3,8 +3,8 @@ import type { Action, ChartFile, SpotKey } from '../core/chart'
 import type { Hand } from '../core/hands'
 import type { ReviewItem } from '../core/review'
 import { sanitizeSettings, syncedSettingsEqual, type Settings } from '../core/settings'
-import { greenlineRfiTight, greenlineRfiWide, greenlineStandard } from '../data/greenline2026'
 import { starterChart } from '../data/starterChart'
+import { adoptRetired } from './retired'
 
 /**
  * Built-in charts live in code (always up to date), are read-only and use numeric ids ≤ 0.
@@ -16,9 +16,6 @@ export const STARTER_ID = 0
 
 export const BUILTIN_CHARTS: { id: number; file: ChartFile }[] = [
   { id: STARTER_ID, file: starterChart },
-  { id: -1, file: greenlineStandard },
-  { id: -2, file: greenlineRfiTight },
-  { id: -3, file: greenlineRfiWide },
 ]
 
 export const isBuiltin = (id: ChartId): id is number => typeof id === 'number'
@@ -236,9 +233,11 @@ export function createDexieRepo(db = new TrainerDb(), { onLocalChange, now = Dat
     async saveChart(file, id) {
       if (id !== undefined && isBuiltin(id)) throw new Error('Built-in chart is read-only')
       const chartId = id ?? newId()
-      const queued = await db.transaction('rw', [db.ownCharts, db.meta, db.outbox], async () => {
+      const tables = [db.ownCharts, db.attempts, db.progress, db.meta, db.drawings, db.outbox]
+      const queued = await db.transaction('rw', tables, async () => {
         await db.ownCharts.put({ id: chartId, name: file.name, file, updatedAt: now() })
-        return enqueue({ kind: 'chart', key: chartId })
+        const adopted = await adoptRetired(db)
+        return enqueue({ kind: 'chart', key: chartId }, ...adopted.map((key) => ({ kind: 'progress' as const, key })))
       })
       notify(queued)
       return chartId
