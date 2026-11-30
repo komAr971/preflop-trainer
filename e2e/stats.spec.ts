@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openTraining } from './helpers'
+import { openTraining, savedGoal } from './helpers'
 
 test('stats reflect played hands; settings persist', async ({ page }, info) => {
   await openTraining(page)
@@ -19,6 +19,7 @@ test('stats reflect played hands; settings persist', async ({ page }, info) => {
   await page.goto('/#/settings')
   const goal = page.getByRole('spinbutton').first()
   await goal.fill('30')
+  await expect.poll(() => savedGoal(page)).toBe(30)
   await page.reload()
   await expect(page.getByRole('spinbutton').first()).toHaveValue('30')
   await page.screenshot({ path: `test-results/settings-${info.project.name}.png`, fullPage: true })
