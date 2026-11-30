@@ -140,7 +140,7 @@ describe('raise size rules', () => {
     expect(rule({ kind: 'rfi', hero: 'CO' })).toEqual({ kind: 'open', to: 2.5 })
     expect(rule({ kind: 'vsOpen', hero: 'BTN', villain: 'CO' })).toEqual({ kind: 'threeBet', ip: true, base: 2.5, mult: 3, to: 7.5 })
     expect(rule({ kind: 'vsOpen', hero: 'BB', villain: 'BTN' })).toMatchObject({ ip: false, mult: 4, to: 10 })
-    expect(rule({ kind: 'vs3bet', hero: 'CO', villain: 'BTN' })).toEqual({ kind: 'fourBet', base: 7.5, mult: 2.2, to: 16.5 })
+    expect(rule({ kind: 'vs3bet', hero: 'CO', villain: 'BTN' })).toEqual({ kind: 'fourBet', ip: false, base: 7.5, mult: 2.2, to: 16.5 })
     expect(rule({ kind: 'vs4bet', hero: 'BTN', villain: 'CO' })).toEqual({ kind: 'allIn', to: 100 })
   })
 })
@@ -151,5 +151,50 @@ describe('min raise', () => {
     expect(scenarioFor({ kind: 'vsOpen', hero: 'BTN', villain: 'CO' }).minRaiseBb).toBe(4) // 2.5 + 1.5
     expect(scenarioFor({ kind: 'vs3bet', hero: 'CO', villain: 'BTN' }).minRaiseBb).toBe(12.5) // 7.5 + 5
     expect(scenarioFor({ kind: 'vsLimp', hero: 'BTN', limpers: 1 }).minRaiseBb).toBe(2)
+  })
+})
+
+describe('sizes by position and by open size', () => {
+  const detailed = {
+    ...sizings,
+    openBb: 3,
+    openBbBy: { CO: 2.5, BTN: 2.5 },
+    threeBetIpTo: [{ openBb: 2.5, toBb: 9 }, { openBb: 3, toBb: 10 }],
+    threeBetOopTo: [{ openBb: 2.5, toBb: 10 }, { openBb: 3, toBb: 12 }],
+    fourBetOopX: 2.5,
+  }
+  const raise = (spot: Spot) => {
+    const res = parseChart({ version: 1, name: 't', format: { players: 6, stackBb: 100 }, sizings: detailed, spots: [{ spot, actions: { raise: 'AA' } }] })
+    if (!res.ok) throw new Error(res.errors.join())
+    const s = buildScenario([...res.chart.spots.values()][0], res.chart.sizings)
+    return s.actions.find((o) => o.action === 'raise')!
+  }
+
+  it('the open depends on the position', () => {
+    expect(raise({ kind: 'rfi', hero: 'UTG' }).toBb).toBe(3)
+    expect(raise({ kind: 'rfi', hero: 'BTN' }).toBb).toBe(2.5)
+    expect(raise({ kind: 'rfi', hero: 'SB' }).toBb).toBe(3)
+  })
+
+  it('the 3-bet goes to the listed size for that open', () => {
+    expect(raise({ kind: 'vsOpen', hero: 'BTN', villain: 'CO' }).rule).toEqual({ kind: 'threeBet', ip: true, base: 2.5, to: 9 })
+    expect(raise({ kind: 'vsOpen', hero: 'BTN', villain: 'UTG' }).toBb).toBe(10)
+    expect(raise({ kind: 'vsOpen', hero: 'SB', villain: 'BTN' }).toBb).toBe(10)
+    expect(raise({ kind: 'vsOpen', hero: 'BB', villain: 'UTG' }).toBb).toBe(12)
+    expect(raise({ kind: 'vsOpen', hero: 'BB', villain: 'SB' }).toBb).toBe(10)
+  })
+
+  it('the 4-bet multiplier depends on position', () => {
+    expect(raise({ kind: 'vs3bet', hero: 'BTN', villain: 'BB' }).rule).toEqual({ kind: 'fourBet', ip: true, base: 10, mult: 2.2, to: 22 })
+    expect(raise({ kind: 'vs3bet', hero: 'CO', villain: 'BTN' }).rule).toEqual({ kind: 'fourBet', ip: false, base: 9, mult: 2.5, to: 22.5 })
+  })
+
+  it('faces the 4-bet the opener would make', () => {
+    const res = parseChart({
+      version: 1, name: 't', format: { players: 6, stackBb: 100 }, sizings: detailed,
+      spots: [{ spot: { kind: 'vs4bet', hero: 'BTN', villain: 'CO' }, actions: { raise: 'AA' } }],
+    })
+    if (!res.ok) throw new Error(res.errors.join())
+    expect(buildScenario([...res.chart.spots.values()][0], res.chart.sizings).facingBb).toBe(22.5)
   })
 })

@@ -14,9 +14,11 @@ export function useSizeRuleText() {
         return t('sizeRule.allIn', { to })
       case 'threeBet':
       case 'fourBet': {
+        const pos = t(rule.ip ? 'sizeRule.ip' : 'sizeRule.oop')
+        if (rule.mult === undefined) return t('sizeRule.threeBetTo', { pos, base: fmtBb(rule.base), to })
         const exact = Math.abs(rule.base * rule.mult - rule.to) < 1e-9
         return t(`sizeRule.${rule.kind}`, {
-          pos: rule.kind === 'threeBet' ? t(rule.ip ? 'sizeRule.ip' : 'sizeRule.oop') : '',
+          pos,
           base: fmtBb(rule.base),
           mult: rule.mult,
           eq: exact ? '=' : '≈',

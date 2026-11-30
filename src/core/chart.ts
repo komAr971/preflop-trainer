@@ -35,6 +35,9 @@ export type SpotKey = string
 
 const positive = z.number().positive()
 
+/** Raise-to amounts by the size of the open, e.g. 2.5 → 9, 3 → 10. */
+const toByOpen = z.array(z.object({ openBb: positive, toBb: positive }).strict()).min(1)
+
 export const chartFileSchema = z.object({
   version: z.literal(1),
   name: z.string().min(1),
@@ -49,6 +52,16 @@ export const chartFileSchema = z.object({
     /** Isolation raise vs one limper; +1bb per extra limper. Optional for older files. */
     isoIpBb: positive.default(4),
     isoOopBb: positive.default(5),
+    /** Exact sizes, when the chart has them; the fields above cover the rest. */
+    openBbBy: z
+      .object({ UTG: positive, HJ: positive, CO: positive, BTN: positive, SB: positive })
+      .partial()
+      .strict()
+      .optional(),
+    threeBetIpTo: toByOpen.optional(),
+    threeBetOopTo: toByOpen.optional(),
+    /** 4-bet out of position; `fourBetX` when missing. */
+    fourBetOopX: positive.optional(),
   }),
   spots: z
     .array(

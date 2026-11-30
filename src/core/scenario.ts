@@ -13,8 +13,8 @@ export interface SeatState {
 /** How the raise size is derived — shown when the user enters a wrong size. */
 export type SizeRule =
   | { kind: 'open'; to: number }
-  | { kind: 'threeBet'; ip: boolean; base: number; mult: number; to: number }
-  | { kind: 'fourBet'; base: number; mult: number; to: number }
+  | { kind: 'threeBet'; ip: boolean; base: number; mult?: number; to: number }
+  | { kind: 'fourBet'; ip: boolean; base: number; mult: number; to: number }
   | { kind: 'iso'; ip: boolean; base: number; extraLimpers: number; to: number }
   | { kind: 'allIn'; to: number }
 
@@ -52,11 +52,27 @@ const roundHalf = (n: number) => Math.round(n * 2) / 2
 const blind = (p: Position) => (p === 'SB' ? 0.5 : p === 'BB' ? 1 : 0)
 
 function openSize(opener: Position, s: Sizings): number {
-  return opener === 'SB' ? s.sbOpenBb : s.openBb
+  const exact = opener === 'BB' ? undefined : s.openBbBy?.[opener]
+  return exact ?? (opener === 'SB' ? s.sbOpenBb : s.openBb)
 }
 
-function threeBetSize(threeBettor: Position, opener: Position, open: number, s: Sizings): number {
-  return roundHalf(open * (isInPosition(threeBettor, opener) ? s.threeBetIpX : s.threeBetOopX))
+type ThreeBetRule = Extract<SizeRule, { kind: 'threeBet' }>
+type FourBetRule = Extract<SizeRule, { kind: 'fourBet' }>
+
+function threeBetRule(threeBettor: Position, opener: Position, s: Sizings): ThreeBetRule {
+  const base = openSize(opener, s)
+  const ip = isInPosition(threeBettor, opener)
+  const listed = (ip ? s.threeBetIpTo : s.threeBetOopTo)?.find((x) => Math.abs(x.openBb - base) < 1e-9)
+  if (listed) return { kind: 'threeBet', ip, base, to: listed.toBb }
+  const mult = ip ? s.threeBetIpX : s.threeBetOopX
+  return { kind: 'threeBet', ip, base, mult, to: roundHalf(base * mult) }
+}
+
+function fourBetRule(opener: Position, threeBettor: Position, s: Sizings): FourBetRule {
+  const base = threeBetRule(threeBettor, opener, s).to
+  const ip = isInPosition(opener, threeBettor)
+  const mult = ip ? s.fourBetX : (s.fourBetOopX ?? s.fourBetX)
+  return { kind: 'fourBet', ip, base, mult, to: roundHalf(base * mult) }
 }
 
 function raiseOption(rule: SizeRule): ActionOption {
@@ -97,19 +113,13 @@ export function buildScenario(compiled: CompiledSpot, sizings: Sizings, rng: Rng
       actions = [
         { action: 'fold' },
         { action: 'call', toBb: open },
-        raiseOption({
-          kind: 'threeBet',
-          ip: isInPosition(hero, spot.villain),
-          base: open,
-          mult: isInPosition(hero, spot.villain) ? sizings.threeBetIpX : sizings.threeBetOopX,
-          to: threeBetSize(hero, spot.villain, open, sizings),
-        }),
+        raiseOption(threeBetRule(hero, spot.villain, sizings)),
       ]
       break
     }
     case 'vs3bet': {
       const open = openSize(hero, sizings)
-      const threeBet = threeBetSize(spot.villain, hero, open, sizings)
+      const threeBet = threeBetRule(spot.villain, hero, sizings).to
       at(hero).betBb = open
       at(spot.villain).status = 'acted'
       at(spot.villain).betBb = threeBet
@@ -118,14 +128,12 @@ export function buildScenario(compiled: CompiledSpot, sizings: Sizings, rng: Rng
       actions = [
         { action: 'fold' },
         { action: 'call', toBb: threeBet },
-        raiseOption({ kind: 'fourBet', base: threeBet, mult: sizings.fourBetX, to: roundHalf(threeBet * sizings.fourBetX) }),
+        raiseOption(fourBetRule(hero, spot.villain, sizings)),
       ]
       break
     }
     case 'vs4bet': {
-      const open = openSize(spot.villain, sizings)
-      const threeBet = threeBetSize(hero, spot.villain, open, sizings)
-      const fourBet = roundHalf(threeBet * sizings.fourBetX)
+      const { base: threeBet, to: fourBet } = fourBetRule(spot.villain, hero, sizings)
       at(hero).betBb = threeBet
       at(spot.villain).status = 'acted'
       at(spot.villain).betBb = fourBet

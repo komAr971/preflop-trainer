@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { parseChart, serializeChart, type Chart, type Sizings, type SpotKey } from '../core/chart'
+import type { TFunction } from 'i18next'
+import { POSITIONS, parseChart, serializeChart, type Chart, type Position, type Sizings, type SpotKey } from '../core/chart'
 import {
   ALL_SPOTS,
   addSpot,
@@ -13,6 +14,7 @@ import {
   setSizings,
   type Brush,
 } from '../core/chartEdit'
+import { fmtBb } from '../core/format'
 import { formatRange, type Range } from '../core/range'
 import { isBuiltin, type ChartId } from '../db/repo'
 import { useTrainer } from '../store/trainerStore'
@@ -21,6 +23,7 @@ import { NumberField } from './NumberField'
 import { RangeGrid } from './RangeGrid'
 import { useActionName } from './actionLabels'
 import { useSpotLabel } from './spotLabel'
+import { usePositionName } from './usePositionName'
 
 const PRESETS: { id: 'fold' | 'call' | 'raise'; brush: Brush }[] = [
   { id: 'raise', brush: { raise: 1, call: 0 } },
@@ -28,7 +31,37 @@ const PRESETS: { id: 'fold' | 'call' | 'raise'; brush: Brush }[] = [
   { id: 'fold', brush: { raise: 0, call: 0 } },
 ]
 
-const SIZING_KEYS: (keyof Sizings)[] = ['openBb', 'sbOpenBb', 'threeBetIpX', 'threeBetOopX', 'fourBetX', 'isoIpBb', 'isoOopBb']
+const SIZING_KEYS = ['openBb', 'sbOpenBb', 'threeBetIpX', 'threeBetOopX', 'fourBetX', 'isoIpBb', 'isoOopBb'] as const
+
+/** One editable number of the chart's sizes. */
+interface SizingField {
+  id: string
+  label: string
+  value: number
+  patch: (v: number) => Partial<Sizings>
+}
+
+/** Charts with exact sizes (by position, by open size) get a field for each of them. */
+function exactSizingFields(s: Sizings, t: TFunction, pos: (p: Position) => string): SizingField[] {
+  const out: SizingField[] = []
+  for (const p of POSITIONS) {
+    const value = p === 'BB' ? undefined : s.openBbBy?.[p]
+    if (value !== undefined)
+      out.push({ id: `open-${p}`, label: t('sizing.openBbBy', { pos: pos(p) }), value, patch: (v) => ({ openBbBy: { ...s.openBbBy, [p]: v } }) })
+  }
+  for (const k of ['threeBetIpTo', 'threeBetOopTo'] as const)
+    s[k]?.forEach((row, i) =>
+      out.push({
+        id: `${k}-${i}`,
+        label: t(`sizing.${k}`, { open: fmtBb(row.openBb) }),
+        value: row.toBb,
+        patch: (v) => ({ [k]: s[k]!.map((r, j) => (j === i ? { ...r, toBb: v } : r)) }),
+      }),
+    )
+  if (s.fourBetOopX !== undefined)
+    out.push({ id: 'fourBetOopX', label: t('sizing.fourBetOopX'), value: s.fourBetOopX, patch: (v) => ({ fourBetOopX: v }) })
+  return out
+}
 
 function actionRangeText(chart: Chart, key: SpotKey, action: 'call' | 'raise'): string {
   const spot = chart.spots.get(key)
@@ -42,6 +75,7 @@ export function ChartEditor({ chartId }: { chartId: ChartId }) {
   const { t } = useTranslation()
   const spotLabel = useSpotLabel()
   const name = useActionName()
+  const pos = usePositionName()
   const repo = useTrainer((s) => s.repo)
   const activeId = useTrainer((s) => s.chartId)
   const selectChart = useTrainer((s) => s.selectChart)
@@ -166,6 +200,12 @@ export function ChartEditor({ chartId }: { chartId: ChartId }) {
                 step={0.1}
                 onChange={(v) => edit((c) => setSizings(c, { [k]: v }))}
               />
+            </label>
+          ))}
+          {exactSizingFields(chart.sizings, t, pos).map((f) => (
+            <label key={f.id}>
+              {f.label}
+              <NumberField value={f.value} min={1} max={100} step={0.1} onChange={(v) => edit((c) => setSizings(c, f.patch(v)))} />
             </label>
           ))}
         </div>
